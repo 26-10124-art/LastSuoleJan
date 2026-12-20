@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#150d0a">
+<title>독잔 : LAST SIP</title>
+<meta name="claude:search" content="A turn-based Korean bar-duel game where you and a silent bartender take turns drinking from four glasses, one of which is poisoned. Pick cups, use a magnifier, antidote or discard, and drain the opponent’s hearts. Moody speakeasy look with lamplight, particles and sound effects; similar to Liar’s Bar or Buckshot Roulette.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;900&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--wood:#150d0a;--wood2:#2a1a11;--brass:#c79a52;--lamp:#ffc46b;--smoke:#efe4cc;--mute:#a8957a;--poison:#9dff6e;--blood:#e5523f;--ice:#7cc8ff;--serif:"Noto Serif KR",Georgia,serif;--sans:"Noto Sans KR",system-ui,sans-serif;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--smoke);font-family:var(--sans);background:var(--wood);overflow-x:hidden;padding:22px 16px 40px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 70% 55% at 50% -10%,rgba(255,170,70,.28),transparent 70%),repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 2px,transparent 2px 46px),linear-gradient(#1d120c,#0d0705)}
+button{font:inherit;color:inherit}
+#fx{position:fixed;inset:0;z-index:30;pointer-events:none}
+.vig{position:fixed;inset:0;z-index:20;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.72));--t:0}
+.vig::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 48%,rgba(170,20,10,.6));opacity:calc(var(--t)*.9);animation:beat calc(3s - var(--t)*1.9s) ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.07)}}
+#flash{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0}
+#flash.go{animation:fl .7s ease-out}
+@keyframes fl{from{opacity:1}to{opacity:0}}
+.app{width:min(1100px,100%);margin:0 auto}
+.app.shake{animation:shake .5s}
+@keyframes shake{10%,50%,90%{transform:translate(-7px,3px)}30%,70%{transform:translate(8px,-4px)}}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.logo{margin:0;font:900 clamp(30px,5vw,44px)/1 var(--serif);background:linear-gradient(#ffe9b3,#c79a52 60%,#8a5f26);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 14px rgba(255,160,60,.35))}
+.logo small{font:600 14px var(--serif);letter-spacing:.35em;margin-left:12px;color:var(--mute);-webkit-text-fill-color:var(--mute)}
+.ghost{border:1px solid rgba(199,154,82,.3);background:rgba(0,0,0,.25);border-radius:8px;padding:8px 12px;font-size:12px;color:#d8c7a6;cursor:pointer;transition:.2s}
+.ghost:hover{border-color:var(--lamp);color:var(--lamp)}
+button:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+.stage,.side{background:linear-gradient(#2a1a11cc,#150d0acc);border:1px solid rgba(199,154,82,.28);border-radius:6px;box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px rgba(199,154,82,.12),0 24px 60px rgba(0,0,0,.55)}
+.stage{padding:20px 22px 18px;min-height:660px}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(199,154,82,.14);opacity:.55;transition:.3s;min-width:0}
+.card.active{opacity:1;border-color:var(--lamp);box-shadow:0 0 28px rgba(255,196,107,.25),inset 0 0 18px rgba(255,196,107,.08)}
+.card.dealer.active{border-color:var(--blood);box-shadow:0 0 28px rgba(229,82,63,.3),inset 0 0 18px rgba(229,82,63,.1)}
+.card.shield{box-shadow:0 0 0 2px var(--ice),0 0 30px rgba(124,200,255,.5)}
+.medal{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:24px;background:radial-gradient(#4a3020,#1b0f09);border:2px solid var(--brass)}
+.card b{font-size:13px}
+.card small{display:block;color:var(--mute);font-size:10px}
+.hearts{display:flex;gap:4px;margin-top:6px}
+.h{width:19px;height:18px}
+.h.on{fill:var(--blood);filter:drop-shadow(0 0 6px rgba(229,82,63,.7))}
+.h.off{fill:#3a2923}
+.h.pop{animation:hpop .7s}
+@keyframes hpop{0%{fill:var(--blood);transform:scale(1.6)}100%{transform:scale(1)}}
+.vs{text-align:center;display:grid;gap:7px;justify-items:center}
+.vs span{font:600 11px var(--serif);color:var(--mute)}
+.vs i{font-style:normal;font-size:11px;font-weight:700;padding:6px 12px;border-radius:99px;border:1px solid currentColor}
+.instruction{text-align:center;margin:26px auto 14px;min-height:62px}
+.instruction h2{font:900 clamp(20px,3vw,26px)/1.3 var(--serif);margin:0 0 6px;text-shadow:0 2px 20px rgba(255,170,70,.35)}
+.instruction p{margin:0;color:var(--mute);font-size:12.5px;line-height:1.7}
+.odds{display:flex;justify-content:center;align-items:center;gap:16px;font-size:12px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.odds b{color:var(--lamp);font:900 16px var(--serif)}
+.pips{display:flex;gap:5px}
+.pips i{width:10px;height:14px;border-radius:2px 2px 5px 5px;background:#2c1f17;transition:.3s}
+.pips i.on{background:linear-gradient(var(--lamp),#a8531f);box-shadow:0 0 8px rgba(255,196,107,.5)}
+.bar{position:relative;max-width:700px;margin:0 auto;padding-top:34px}
+.lamp{position:absolute;left:50%;top:-40px;width:125%;height:170%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 0,rgba(255,196,107,.3),transparent 62%);pointer-events:none}
+.cups{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(4px,2vw,18px)}
+.counter{position:relative;height:50px;margin:-14px -12px 0;border-radius:4px;background:linear-gradient(#7a4e2b,#432716 35%,#1c0f08);box-shadow:inset 0 2px 0 rgba(255,214,150,.4),0 20px 34px rgba(0,0,0,.6)}
+.cup{position:relative;background:none;border:0;padding:0;cursor:pointer;transition:transform .25s,filter .25s}
+.cup svg{display:block;width:100%;max-width:112px;margin:0 auto;overflow:visible}
+.cup::after{content:"";position:absolute;left:14%;right:14%;bottom:-4px;height:10px;background:radial-gradient(rgba(0,0,0,.7),transparent 70%)}
+.cup:hover:not(:disabled){transform:translateY(-12px);filter:drop-shadow(0 0 16px rgba(255,196,107,.55))}
+.cup:disabled{cursor:default}
+.stage.wait .cup:not(.picked){opacity:.7}
+.num{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font:700 11px var(--serif);color:var(--brass);opacity:.7}
+.lab{position:absolute;left:0;right:0;bottom:-34px;font-size:10.5px;font-weight:700;color:#e8cf9e;text-shadow:0 1px 2px #000;white-space:nowrap;z-index:2}
+.liq{fill:url(#liq);animation:wave 3s linear infinite}
+@keyframes wave{to{transform:translateX(-40px)}}
+.mk{opacity:0;font-size:24px;text-anchor:middle;transition:.3s}
+.known-poison .liq{fill:url(#liqP)}
+.known-safe .liq{fill:url(#liqS)}
+.known-poison .mk.p,.known-safe .mk.s{opacity:1}
+.known-poison{filter:drop-shadow(0 0 16px rgba(157,255,110,.65))}
+.known-safe{filter:drop-shadow(0 0 12px rgba(124,224,176,.5))}
+.mk.p{fill:#e6ffd0}.mk.s{fill:#d6fff0}
+.enter{animation:rise .7s var(--d) cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes rise{from{opacity:0;transform:translateY(44px) scale(.8)}}
+.picked{z-index:3;animation:sip .9s ease forwards}
+.picked.discard{animation-name:pourout}
+@keyframes sip{35%{transform:translateY(-34px) rotate(-12deg)}100%{transform:translateY(-58px) rotate(-40deg)}}
+@keyframes pourout{35%{transform:translateY(-30px) rotate(20deg)}100%{transform:translateY(-40px) rotate(75deg)}}
+.cup.gone{opacity:0;transform:scale(.6) translateY(-30px);pointer-events:none;animation:none;transition:opacity .4s,transform .4s}
+.foot{margin-top:56px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid rgba(199,154,82,.18);padding-top:14px;font-size:11px;color:var(--mute);line-height:1.5}
+.foot b{color:var(--lamp)}
+.side{padding:16px}
+.side h3{margin:0 0 10px;font:700 14px var(--serif);color:var(--brass)}
+.items{display:grid;gap:8px}
+.action{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px;border-radius:8px;border:1px solid rgba(199,154,82,.2);background:rgba(0,0,0,.28);cursor:pointer;transition:.18s}
+.action:hover:not(:disabled){border-color:var(--lamp);background:rgba(255,196,107,.09);transform:translateX(3px)}
+.action:disabled{opacity:.35;cursor:not-allowed}
+.action.active{border-color:var(--lamp);background:rgba(255,196,107,.16);box-shadow:0 0 18px rgba(255,196,107,.25)}
+.ic{width:38px;height:38px;flex:none;display:grid;place-items:center;font-size:20px;border-radius:50%;background:radial-gradient(#4a3020,#1b0f09);border:1px solid var(--brass)}
+.action span.t{flex:1;min-width:0}
+.action strong{display:block;font-size:12px}
+.action em{display:block;font-style:normal;font-size:10px;color:var(--mute);margin-top:2px;line-height:1.4}
+.cnt{font:900 13px var(--serif);color:var(--lamp)}
+.shield-state{display:none;margin-top:9px;padding:9px 10px;border-radius:8px;background:rgba(124,200,255,.1);color:var(--ice);font-size:11px}
+.shield-state.show{display:block}
+hr{border:0;border-top:1px solid rgba(199,154,82,.18);margin:16px 0}
+.log{height:170px;overflow:auto;display:flex;flex-direction:column;gap:7px;padding-right:4px}
+.le{display:flex;gap:8px;font-size:11px;line-height:1.5;color:#b9a98c}
+.le time{color:#6f604a;font-variant-numeric:tabular-nums;flex:none}
+.le.good{color:#a9d19a}.le.bad{color:#f0968a}.le.gold{color:var(--lamp)}
+details{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.7}
+summary{cursor:pointer;color:var(--brass);font-weight:700}
+details b{color:var(--smoke)}
+.overlay{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:20px;background:rgba(8,4,2,.82);backdrop-filter:blur(8px)}
+.overlay.show{display:grid}
+.modal{width:min(440px,100%);padding:34px 28px;text-align:center;border-radius:6px;background:linear-gradient(#32200f,#150c07);border:1px solid var(--brass);box-shadow:inset 0 0 0 4px #150c07,inset 0 0 0 5px rgba(199,154,82,.4),0 30px 90px #000;animation:rise .6s both}
+.modal .big{font:900 clamp(54px,14vw,76px)/1 var(--serif);background:linear-gradient(#ffe9b3,#c79a52 60%,#8a5f26);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 24px rgba(255,160,60,.45))}
+.modal h2{font:900 30px var(--serif);margin:8px 0}
+.modal p{color:var(--mute);font-size:13px;line-height:1.8;margin:0 0 22px}
+.primary{border:0;border-radius:6px;padding:13px 30px;font-weight:700;font-size:14px;color:#2a1707;cursor:pointer;background:linear-gradient(#ffe2a0,#c79a52);box-shadow:0 4px 0 #7a5424,0 10px 26px rgba(255,170,60,.25);transition:.15s}
+.primary:hover{transform:translateY(-2px)}
+.primary:active{transform:translateY(3px);box-shadow:0 1px 0 #7a5424}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:50;padding:10px 18px;border-radius:99px;background:#2a1a11;border:1px solid var(--brass);color:var(--lamp);font-size:12px;transition:.25s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.pop{position:fixed;z-index:35;pointer-events:none;font:900 26px var(--serif);transform:translate(-50%,-50%);text-shadow:0 2px 12px #000;animation:pop 1.2s ease-out forwards}
+@keyframes pop{to{transform:translate(-50%,-130px);opacity:0}}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.stage{min-height:0}}
+@media(max-width:560px){body{padding:14px 10px 30px}.stage{padding:14px 10px}.card{padding:9px;gap:8px}.medal{width:36px;height:36px;font-size:18px}.h{width:15px;height:14px}.card small{display:none}.logo small{display:none}.foot{margin-top:50px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="liq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset="1" stop-color="#a8531f"/></linearGradient>
+<linearGradient id="liqS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff0c4"/><stop offset="1" stop-color="#2c7a62"/></linearGradient>
+<linearGradient id="liqP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6ff7a"/><stop offset="1" stop-color="#2f7a22"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+<clipPath id="gc"><path d="M12 14H68L62 88Q61 94 55 94H25Q19 94 18 88Z"/></clipPath>
+</defs></svg>
+<canvas id="fx"></canvas><div class="vig" id="vig"></div><div id="flash"></div>
+
+<div class="app" id="app">
+  <header>
+    <h1 class="logo">독잔<small>LAST SIP</small></h1>
+    <button class="ghost" id="sndBtn" aria-label="소리 켜기 또는 끄기">🔊 소리</button>
+  </header>
+  <div class="layout">
+    <main class="stage" id="stage">
+      <div class="duel">
+        <div class="card" id="pCard"><div class="medal">🧑</div><div><b>플레이어</b><small>잔을 고르는 사람</small><div class="hearts" id="playerHearts"></div></div></div>
+        <div class="vs"><span id="roundLabel">ROUND 01</span><i id="turnPill">당신의 차례</i></div>
+        <div class="card dealer" id="dCard"><div class="medal">🎩</div><div><b>바텐더</b><small>말없는 상대</small><div class="hearts" id="dealerHearts"></div></div></div>
+      </div>
+      <div class="instruction"><h2 id="instructionTitle"></h2><p id="instructionText"></p></div>
+      <div class="odds"><span class="pips" id="pips"></span><span>남은 잔 <b id="remainingCount">4개</b></span><span>독 확률 <b id="poisonChance">25%</b></span></div>
+      <div class="bar"><div class="lamp"></div><div class="cups" id="cups"></div><div class="counter"></div></div>
+      <div class="foot"><span id="hintText"></span><button class="ghost" id="restartBtn">처음부터 다시</button></div>
+    </main>
+    <aside class="side">
+      <h3>소지품</h3>
+      <div class="items">
+        <button class="action" id="peekBtn"><span class="ic">🔍</span><span class="t"><strong>돋보기</strong><em>잔 하나의 내용물을 미리 확인</em></span><span class="cnt" id="peekCount">×1</span></button>
+        <button class="action" id="antidoteBtn"><span class="ic">🧪</span><span class="t"><strong>해독제</strong><em>다음 독 피해를 한 번 막아줌</em></span><span class="cnt" id="antidoteCount">×1</span></button>
+        <button class="action" id="discardBtn"><span class="ic">🫗</span><span class="t"><strong>잔 비우기</strong><em>선택한 잔을 마시지 않고 버림</em></span><span class="cnt" id="discardCount">×1</span></button>
+      </div>
+      <div class="shield-state" id="shieldState">🛡 해독제 준비 완료. 다음 독 피해를 막습니다.</div>
+      <hr>
+      <h3>테이블 기록</h3>
+      <div class="log" id="log"></div>
+      <details><summary>게임 규칙</summary>
+        <b>1.</b> 잔은 네 개, 독은 하나입니다.<br><b>2.</b> 안전한 잔을 마시면 상대 차례입니다.<br><b>3.</b> 독을 마시면 하트가 줄고 잔이 새로 섞입니다.<br><b>4.</b> 상대의 하트를 먼저 0으로 만들면 승리합니다.<br><b>팁.</b> 키보드 1~4로 잔을 고를 수 있습니다.
+      </details>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay show" id="intro"><div class="modal">
+  <div class="big">독잔</div>
+  <h2>LAST SIP</h2>
+  <p>네 개의 잔 중 하나에는 독이 들어 있습니다.<br>안전한 잔을 마시고, 바텐더의 하트를 모두 지우세요.<br>이 게임에는 효과음이 있습니다.</p>
+  <button class="primary" id="startBtn">자리에 앉기</button>
+</div></div>
+<div class="overlay" id="resultOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div class="modal">
+  <div class="big" id="resultIcon">🏆</div>
+  <h2 id="resultTitle"></h2><p id="resultText"></p>
+  <button class="primary" id="playAgainBtn">다시 플레이</button>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Particles + ambient dust ---------- */
+const cv = $('fx'), cx = cv.getContext('2d'); let W, H; const P = [];
+const rs = () => { const d = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); };
+addEventListener('resize', rs); rs();
+function burst(x, y, cols, n = 30, pw = 5) {
+  if (reduce) n = Math.ceil(n / 4);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = Math.random() * pw + 1;
+    P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - pw * .4, l: 0, m: 40 + Math.random() * 40, s: 1.5 + Math.random() * 3, c: cols[i % cols.length] }); }
+}
+const motes = Array.from({ length: reduce ? 0 : 38 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, s: Math.random() * 1.6 + .4, v: Math.random() * .25 + .05, p: Math.random() * 6 }));
+(function loop(t) {
+  cx.clearRect(0, 0, W, H); cx.fillStyle = '#ffd9a0';
+  for (const m of motes) { m.y -= m.v; m.x += Math.sin(t / 2000 + m.p) * .25; if (m.y < -5) { m.y = H + 5; m.x = Math.random() * W; }
+    cx.globalAlpha = .25 + .2 * Math.sin(t / 900 + m.p); cx.beginPath(); cx.arc(m.x, m.y, m.s, 0, 6.283); cx.fill(); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.l++; p.vy += .12; p.x += p.vx; p.y += p.vy; p.vx *= .985;
+    if (p.l > p.m) { P.splice(i, 1); continue; }
+    cx.globalAlpha = 1 - p.l / p.m; cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.s * (1 - p.l / p.m * .5), 0, 6.283); cx.fill(); }
+  requestAnimationFrame(loop);
+})(0);
+
+/* ---------- Synth sound ---------- */
+let ac = null, muted = false;
+const A = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+function tone(f, d = .2, type = 'sine', v = .1, delay = 0, f2) {
+  if (muted) return; const c = A(); if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02);
+}
+function noise(d = .3, v = .1, fq = 800) {
+  if (muted) return; const c = A(); if (!c) return; const n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = fq;
+  g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + d); s.connect(f).connect(g).connect(c.destination); s.start();
+}
+const sfx = {
+  pick: () => tone(520, .08, 'triangle', .08, 0, 780),
+  pour: () => noise(.5, .08, 2500),
+  peek: () => { tone(1200, .15, 'sine', .06); tone(1800, .2, 'sine', .05, .1); },
+  safe: () => { tone(180, .25, 'sine', .15, 0, 90); tone(2200, .35, 'sine', .07, .3); tone(3300, .3, 'sine', .04, .32); },
+  poison: () => { tone(110, .9, 'sawtooth', .15, 0, 40); noise(.6, .14, 500); tone(70, .9, 'sine', .2); },
+  shield: () => [880, 1320, 1760].forEach((f, i) => tone(f, .4, 'sine', .08, i * .08)),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, 'triangle', .1, i * .13)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .6, 'sawtooth', .07, i * .2))
+};
+
+/* ---------- FX helpers ---------- */
+const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+function pop(txt, x, y, c) { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.cssText = `left:${x}px;top:${y}px;color:${c}`; document.body.appendChild(e); setTimeout(() => e.remove(), 1300); }
+function shake() { const a = $('app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+function flash(c) { const f = $('flash'); f.style.background = c; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+
+/* ---------- Game state ---------- */
+const state = { playerHp: 3, dealerHp: 3, round: 1, cups: [], turn: 'player', busy: false, gameOver: false, pending: null,
+  playerKnown: new Map(), dealerKnown: new Map(), playerItems: { peek: 1, antidote: 1, discard: 1 },
+  dealerPeek: 1, dealerAntidote: 1, playerShield: false, dealerShield: false, log: [] };
+let aiTimer = null, toastTimer = null, gameEpoch = 0;
+const cupEls = new Map();
+
+const shuffle = arr => { const r = [...arr]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+function makeTable() {
+  const pi = Math.floor(Math.random() * 4);
+  state.cups = shuffle(Array.from({ length: 4 }, (_, i) => ({ id: `r${state.round}-c${i}-${Math.random().toString(36).slice(2, 6)}`, poison: i === pi, removed: false })));
+  state.playerKnown = new Map(); state.dealerKnown = new Map(); state.pending = null;
+}
+function addLog(message, type = '') {
+  const n = new Date(), stamp = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+  state.log.unshift({ message, type, stamp }); state.log = state.log.slice(0, 30); renderLog();
+}
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderLog() { $('log').innerHTML = state.log.map(e => `<div class="le ${e.type}"><time>${e.stamp}</time><span>${esc(e.message)}</span></div>`).join(''); }
+const remainingCups = () => state.cups.filter(c => !c.removed);
+
+function renderHearts(id, hp) {
+  const el = $(id); if (el.dataset.hp === String(hp)) return;
+  const prev = el.dataset.hp === undefined ? hp : +el.dataset.hp; el.dataset.hp = hp;
+  el.innerHTML = [0, 1, 2].map(i => `<svg class="h ${i < hp ? 'on' : 'off'} ${i >= hp && i < prev ? 'pop' : ''}" viewBox="0 0 24 22"><path d="M12 21C-6 8 4-3 12 5c8-8 18 3 0 16z"/></svg>`).join('');
+}
+const CUP = `<span class="num"></span><svg viewBox="0 0 80 100"><g clip-path="url(#gc)"><path class="liq" d="M-40 34Q-20 28 0 34T40 34T80 34T120 34V100H-40Z"/></g><path d="M12 14H68L62 88Q61 94 55 94H25Q19 94 18 88Z" fill="url(#gl)" stroke="rgba(255,236,200,.55)" stroke-width="1.5"/><path d="M20 20L24 80" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/><text class="mk p" x="40" y="70">☠</text><text class="mk s" x="40" y="70">✓</text></svg><span class="lab"></span>`;
+function renderCups() {
+  const area = $('cups');
+  for (const [id, el] of cupEls) if (!state.cups.some(c => c.id === id)) { el.remove(); cupEls.delete(id); }
+  state.cups.forEach((cup, i) => {
+    let el = cupEls.get(cup.id);
+    if (!el) { el = document.createElement('button'); el.className = 'cup enter'; el.innerHTML = CUP; el.style.setProperty('--d', i * 90 + 'ms');
+      el.addEventListener('click', () => onCupClick(cup.id)); cupEls.set(cup.id, el); area.appendChild(el); setTimeout(() => el.classList.remove('enter'), 1300); }
+    const saw = state.playerKnown.has(cup.id) || cup.show;
+    el.classList.toggle('known-poison', saw && cup.poison); el.classList.toggle('known-safe', saw && !cup.poison);
+    el.classList.toggle('picked', !!cup.picked); el.classList.toggle('discard', cup.mode === 'discard'); el.classList.toggle('gone', cup.removed);
+    el.querySelector('.num').textContent = i + 1;
+    el.querySelector('.lab').textContent = saw ? (cup.poison ? '독이 든 잔' : '안전한 잔') : `잔 ${i + 1}`;
+    el.disabled = cup.removed || state.turn !== 'player' || state.busy || state.gameOver;
+  });
+  const n = remainingCups().length || 1;
+  $('remainingCount').textContent = `${n}개`; $('poisonChance').textContent = `${Math.round(100 / n)}%`;
+  $('pips').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  $('vig').style.setProperty('--t', ((4 - n) / 3).toFixed(2));
+}
+function render() {
+  renderHearts('playerHearts', state.playerHp); renderHearts('dealerHearts', state.dealerHp);
+  const pt = state.turn === 'player';
+  $('roundLabel').textContent = `ROUND ${String(state.round).padStart(2, '0')}`;
+  $('turnPill').textContent = pt ? '당신의 차례' : '바텐더의 차례';
+  $('turnPill').style.color = pt ? 'var(--lamp)' : '#f0968a';
+  $('pCard').classList.toggle('active', pt && !state.gameOver); $('dCard').classList.toggle('active', !pt && !state.gameOver);
+  $('pCard').classList.toggle('shield', state.playerShield); $('dCard').classList.toggle('shield', state.dealerShield);
+  $('stage').classList.toggle('wait', !pt);
+  $('instructionTitle').textContent = state.pending === 'peek' ? '내용을 확인할 잔을 고르세요' : state.pending === 'discard' ? '버릴 잔을 고르세요' : pt ? '어느 잔을 고르시겠습니까?' : '바텐더가 잔을 고르고 있습니다…';
+  $('instructionText').textContent = state.pending === 'peek' ? '돋보기로 잔 하나를 확인합니다. 확인 후에도 직접 마실 잔을 골라야 합니다.' : state.pending === 'discard' ? '선택한 잔은 마시지 않고 치웁니다. 독이 들어 있어도 피해를 받지 않습니다.' : pt ? '남은 잔이 적을수록 독을 만날 확률이 높아집니다.' : '바텐더의 선택이 끝나면 결과가 공개됩니다.';
+  $('hintText').innerHTML = state.pending ? '<b>취소하려면 사용한 아이템 버튼을 다시 누르세요.</b>' : '잔을 누르면 마십니다. <b>독을 마시면 하트 1개가 사라집니다.</b>';
+  const it = state.playerItems, off = !pt || state.busy || state.gameOver;
+  $('peekCount').textContent = `×${it.peek}`; $('antidoteCount').textContent = `×${it.antidote}`; $('discardCount').textContent = `×${it.discard}`;
+  $('peekBtn').disabled = it.peek <= 0 || off; $('antidoteBtn').disabled = it.antidote <= 0 || off || state.playerShield; $('discardBtn').disabled = it.discard <= 0 || off;
+  $('peekBtn').classList.toggle('active', state.pending === 'peek'); $('discardBtn').classList.toggle('active', state.pending === 'discard');
+  $('shieldState').classList.toggle('show', state.playerShield);
+  renderCups(); renderLog();
+}
+function showToast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1900); }
+
+function switchTurn(next) {
+  state.turn = next; state.busy = false; state.pending = null; render();
+  if (next === 'dealer' && !state.gameOver) { state.busy = true; render(); aiTimer = setTimeout(dealerTurn, 850); }
+}
+function endTable(drinker) {
+  const next = drinker === 'player' ? 'dealer' : 'player'; state.busy = true; render();
+  if (!state.gameOver) { addLog('새로운 네 잔이 준비됩니다.', 'gold'); const ep = gameEpoch;
+    setTimeout(() => { if (state.gameOver || ep !== gameEpoch) return; state.round += 1; makeTable(); switchTurn(next); }, 1100); }
+}
+function checkGameOver() {
+  if (state.playerHp > 0 && state.dealerHp > 0) return false;
+  state.gameOver = true; state.busy = false; state.pending = null; clearTimeout(aiTimer);
+  const won = state.dealerHp <= 0, ep = gameEpoch;
+  $('resultIcon').textContent = won ? '勝' : '敗';
+  $('resultTitle').textContent = won ? '당신의 승리' : '게임 오버';
+  $('resultText').textContent = won ? `바텐더의 하트가 모두 사라졌습니다. ${state.round}번째 테이블에서 승부가 끝났습니다.` : '당신의 하트가 모두 사라졌습니다. 바텐더가 마지막 잔을 비웠습니다.';
+  if (won) { sfx.win(); for (let i = 0; i < 7; i++) setTimeout(() => burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .4), ['#ffc46b', '#fff2cf', '#c79a52'], 50, 7), i * 160); }
+  else { sfx.lose(); flash('rgba(120,0,0,.6)'); }
+  setTimeout(() => { if (ep === gameEpoch) $('resultOverlay').classList.add('show'); }, 1100);
+  render(); return true;
+}
+
+function revealResult(actor, cup, mode = 'drink') {
+  const isP = actor === 'player', name = isP ? '당신' : '바텐더', el = cupEls.get(cup.id);
+  const [cx0, cy0] = el ? center(el) : [innerWidth / 2, innerHeight / 2], [hx, hy] = center($(isP ? 'pCard' : 'dCard'));
+  cup.removed = true; state.playerKnown.delete(cup.id); state.dealerKnown.delete(cup.id);
+
+  if (mode === 'discard') {
+    sfx.pour(); burst(cx0, cy0, cup.poison ? ['#9dff6e', '#3d8f2a'] : ['#ffc46b', '#fff2cf'], 28);
+    addLog(`${name}이 잔 하나를 비웠습니다.`, 'gold');
+    if (cup.poison) { addLog('잔 안에 있던 독을 안전하게 버렸습니다!', 'good'); pop('독 제거!', cx0, cy0 - 50, '#9dff6e'); endTable(actor); }
+    else { addLog('버린 잔은 안전한 잔이었습니다.'); switchTurn(isP ? 'dealer' : 'player'); }
+    render(); return;
+  }
+  if (cup.poison) {
+    const key = isP ? 'playerShield' : 'dealerShield';
+    if (state[key]) {
+      state[key] = false; sfx.shield(); burst(hx, hy, ['#7cc8ff', '#ffffff'], 45); pop('방어!', hx, hy, '#7cc8ff');
+      addLog(`${name}이 해독제로 독을 막았습니다!`, 'good');
+    } else {
+      sfx.poison(); shake(); flash(isP ? 'rgba(229,82,63,.5)' : 'rgba(255,196,107,.4)'); burst(cx0, cy0, ['#9dff6e', '#e5523f', '#3d8f2a'], 65, 7); pop('−♥', hx, hy, '#ff7b6b');
+      if (isP) { state.playerHp = Math.max(0, state.playerHp - 1); addLog('독을 마셨습니다. 하트 1개를 잃었습니다.', 'bad'); }
+      else { state.dealerHp = Math.max(0, state.dealerHp - 1); addLog('바텐더가 독을 마셨습니다. 하트 1개를 잃었습니다.', 'good'); }
+    }
+    render(); if (checkGameOver()) return; endTable(actor);
+  } else {
+    sfx.safe(); burst(cx0, cy0, ['#ffc46b', '#fff2cf'], 24, 4); pop('안전', cx0, cy0 - 50, '#c7f0a6');
+    addLog(`${name}이 안전한 잔을 마셨습니다.`, 'good'); switchTurn(isP ? 'dealer' : 'player');
+  }
+  render();
+}
+
+function onCupClick(id) {
+  if (state.turn !== 'player' || state.busy || state.gameOver) return;
+  const cup = state.cups.find(c => c.id === id && !c.removed); if (!cup) return;
+  if (state.pending === 'peek') {
+    state.playerItems.peek -= 1; state.playerKnown.set(cup.id, cup.poison); state.pending = null; sfx.peek();
+    const [x, y] = center(cupEls.get(cup.id)); burst(x, y, cup.poison ? ['#9dff6e'] : ['#8ff0c4'], 20, 3);
+    addLog(cup.poison ? '돋보기로 독이 든 잔을 찾아냈습니다.' : '돋보기로 안전한 잔을 확인했습니다.', 'gold');
+    showToast(cup.poison ? '☠ 독이 든 잔입니다.' : '✓ 안전한 잔입니다.'); render(); return;
+  }
+  const mode = state.pending === 'discard' ? 'discard' : 'drink';
+  if (mode === 'discard') state.playerItems.discard -= 1;
+  state.pending = null; state.busy = true;
+  cup.picked = true; cup.mode = mode; cup.show = true; sfx.pick(); if (mode === 'discard') sfx.pour();
+  render();
+  $('instructionTitle').textContent = mode === 'discard' ? '잔을 비우는 중…' : '잔을 비웠습니다…';
+  $('instructionText').textContent = '잔의 내용물이 드러납니다.';
+  const ep = gameEpoch;
+  setTimeout(() => {
+    if (state.gameOver || ep !== gameEpoch) return;
+    revealResult('player', cup, mode);
+    if (cup.poison && !state.gameOver) showToast(mode === 'discard' ? '새로운 잔이 준비됩니다.' : '독이 발견되었습니다.');
+  }, 800);
+}
+function togglePending(kind, msg) {
+  if (state.playerItems[kind] <= 0 || state.turn !== 'player' || state.busy || state.gameOver) return;
+  if (state.pending === kind) state.pending = null; else { state.pending = kind; showToast(msg); sfx.pick(); }
+  render();
+}
+function useAntidote() {
+  if (state.playerItems.antidote <= 0 || state.turn !== 'player' || state.busy || state.gameOver || state.playerShield) return;
+  state.playerItems.antidote -= 1; state.playerShield = true; state.pending = null; sfx.shield();
+  const [x, y] = center($('pCard')); burst(x, y, ['#7cc8ff', '#fff'], 30, 4);
+  addLog('해독제를 준비했습니다. 다음 독 피해를 막습니다.', 'gold'); showToast('해독제가 준비되었습니다.'); render();
+}
+function dealerTurn() {
+  if (state.gameOver || state.turn !== 'dealer') return;
+  state.busy = true; const available = remainingCups();
+  if (!available.length) { makeTable(); switchTurn('dealer'); return; }
+  if (state.dealerPeek > 0 && available.length <= 3 && (state.dealerHp <= 2 || Math.random() < 0.35)) {
+    const c = available[Math.floor(Math.random() * available.length)]; state.dealerKnown.set(c.id, c.poison); state.dealerPeek -= 1; addLog('바텐더가 잔 하나를 조용히 살폈습니다.');
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const safe = available.filter(c => state.dealerKnown.get(c.id) === false), unk = available.filter(c => !state.dealerKnown.has(c.id)), bad = available.filter(c => state.dealerKnown.get(c.id) === true);
+  const choice = safe.length ? pick(safe) : unk.length ? pick(unk) : pick(bad);
+  if (state.dealerAntidote > 0 && !state.dealerShield && state.dealerHp <= 2 && available.length <= 3) {
+    state.dealerShield = true; state.dealerAntidote -= 1; addLog('바텐더가 해독제를 꺼냈습니다.', 'gold'); render();
+  }
+  const ep = gameEpoch;
+  setTimeout(() => {
+    if (state.gameOver || ep !== gameEpoch) return;
+    state.busy = true; choice.picked = true; choice.show = true; sfx.pick(); addLog('바텐더가 잔을 선택했습니다.'); render();
+    setTimeout(() => { if (state.gameOver || ep !== gameEpoch) return; revealResult('dealer', choice, 'drink'); }, 800);
+  }, 700);
+}
+function restart() {
+  gameEpoch += 1; clearTimeout(aiTimer);
+  Object.assign(state, { playerHp: 3, dealerHp: 3, round: 1, turn: 'player', busy: false, gameOver: false, pending: null, dealerPeek: 1, dealerAntidote: 1, playerShield: false, dealerShield: false, log: [] });
+  state.playerItems = { peek: 1, antidote: 1, discard: 1 };
+  makeTable(); $('resultOverlay').classList.remove('show');
+  addLog('게임이 시작되었습니다. 네 잔 중 하나에는 독이 있습니다.', 'gold'); render();
+}
+
+$('peekBtn').addEventListener('click', () => togglePending('peek', '확인할 잔을 선택하세요.'));
+$('discardBtn').addEventListener('click', () => togglePending('discard', '버릴 잔을 선택하세요.'));
+$('antidoteBtn').addEventListener('click', useAntidote);
+let armed = null;
+$('restartBtn').addEventListener('click', e => {
+  if (armed) { clearTimeout(armed); armed = null; e.target.textContent = '처음부터 다시'; restart(); return; }
+  e.target.textContent = '한 번 더 누르면 초기화'; armed = setTimeout(() => { armed = null; e.target.textContent = '처음부터 다시'; }, 2500);
+});
+$('playAgainBtn').addEventListener('click', () => { sfx.pick(); restart(); });
+$('startBtn').addEventListener('click', () => { A(); sfx.safe(); $('intro').classList.remove('show'); });
+$('sndBtn').addEventListener('click', e => { muted = !muted; e.target.textContent = muted ? '🔇 소리' : '🔊 소리'; if (!muted) sfx.pick(); });
+addEventListener('keydown', e => { const n = +e.key; if (n >= 1 && n <= 4 && state.cups[n - 1]) { const el = cupEls.get(state.cups[n - 1].id); if (el) el.click(); } });
+restart();
+})();
+</script>
+</body>
+</html>
